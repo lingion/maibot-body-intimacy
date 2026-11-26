@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>私密健康</title>
+<style>
+:root{color-scheme:light dark;--canvas:#f5f3f7;--surface:#fff;--ink:#221b27;--muted:#675e70;--line:#e6e0e8;--rose:#a42965;--soft:#fae8f2;--error:#a52e3e}
+@media(prefers-color-scheme:dark){:root{--canvas:#1c1720;--surface:#27212c;--ink:#f5eef7;--muted:#c1b5c9;--line:#443a4d;--rose:#ffa4d3;--soft:#48253c;--error:#ffaab5}}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.6 "Geist","PingFang SC",system-ui,sans-serif}main{max-width:820px;margin:auto;padding:34px 22px 54px}h1{font-size:clamp(32px,7vw,50px);letter-spacing:-.055em;margin:0;line-height:1.2}h2{font-size:20px;letter-spacing:-.02em;margin:0 0 12px}header{margin-bottom:26px}header p{color:var(--muted);margin:7px 0 0}.state{border-left:4px solid var(--rose);background:var(--soft);border-radius:9px;padding:12px 16px;margin-bottom:23px}.state p{margin:2px 0}.active{font-size:13px;color:var(--muted)}.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}select,input,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:7px 12px}button{cursor:pointer}:focus-visible{outline:2px solid var(--rose);outline-offset:2px}.date{font-size:14px;font-weight:650;padding:10px 1px 6px;margin:15px 0 0;color:var(--muted)}.records{list-style:none;padding:0;margin:0;border-radius:14px;overflow:hidden;background:var(--surface)}.records li{padding:12px 14px;display:grid;grid-template-columns:53px 1fr;gap:12px}.records li+li{border-top:1px solid var(--line)}time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}.kind{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.chip{font-weight:550;color:var(--rose);background:var(--soft);padding:1px 8px;border-radius:100px;font-size:12px}.detail{color:var(--muted);font-size:13px;margin:3px 0 0}.empty{color:var(--muted);background:var(--surface);padding:16px;border-radius:12px}#error{color:var(--error)}details{background:var(--surface);padding:12px 15px;border-radius:12px;margin-top:22px}summary{cursor:pointer;font-weight:630}details dl{margin:10px 0 0}details dd{margin:0 0 10px;color:var(--muted);font-size:13px}
+header nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.editor{display:grid;gap:8px;margin-top:12px}.editor label{align-items:start;flex-direction:column}.editor textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;max-width:100%;background:var(--surface);color:var(--ink)}.editor input[type=checkbox]{min-height:auto}.editor .consent{display:flex;flex-direction:row;align-items:center}.actions{display:flex;gap:8px}.note-link{min-height:32px;padding:3px 8px;margin-top:6px;font-size:13px}.status-line{min-height:1.6em}summary{min-height:30px}
+</style>
+<main>
+<header><h1>私密健康记录</h1><p>成年角色的活动、保护状态与模拟怀孕记录</p><nav aria-label="切换页面"><button type="button" id="dashboard">返回控制台</button><button type="button" id="settings">调整设置</button></nav></header>
+<section class="state" aria-label="当前状态"><p id="state">正在读取状态</p><p id="counts" class="detail"></p><p id="effect" class="active" hidden></p></section>
+<section aria-labelledby="history-title"><h2 id="history-title">记录</h2>
+<form id="filters" class="filters">
+<label>月份 <input id="month" type="month" required></label>
+<label>类别 <select id="filter"><option value="all">全部</option><option value="sexual_activity">性活动</option><option value="pregnancy">模拟怀孕</option></select></label>
+<button type="submit">查看</button>
+</form>
+<p id="error" role="alert" hidden></p><div id="history" aria-live="polite"></div>
+<details id="archive"><summary>补录过去的活动</summary><p class="detail">填写事件发生的本机日期和时间。补录仅进入历史，不进行怀孕判定，也不改变身体状态。</p>
+<form id="archive-form" class="editor">
+<label>活动类型 <select id="event-kind"><option value="masturbation">自慰</option><option value="intercourse">性交</option></select></label>
+<label>发生时间 <input id="happened" type="datetime-local" required></label>
+<label>地点（可选） <select id="event-place" aria-describedby="place-help"><option value="">不记录地点</option></select></label><p id="place-help" class="detail">地点来自角色的麦织地点库。</p>
+<label id="device-row">设备（可选） <select id="event-device"><option value="">不记录设备</option></select></label>
+<div id="partners" hidden><label>保护状态 <select id="protection"><option value="unknown">未知</option><option value="protected">有保护</option><option value="unprotected">未保护</option></select></label>
+<label class="consent"><input id="consent" type="checkbox">记录确认双方当时同意</label></div>
+<label>说明（可选） <textarea id="archive-note" maxlength="500" rows="2"></textarea></label>
+<div class="actions"><button id="save-archive" type="submit">补录到历史</button></div><p class="status-line" role="status" id="archive-result"></p>
+</form></details>
+<details id="correction" hidden><summary>追加更正说明</summary><p id="correcting" class="detail"></p>
+<form id="note-form" class="editor"><label>更正说明 <textarea id="note" maxlength="500" rows="2" required></textarea></label>
+<p class="detail">说明会显示在原记录下方。它不会覆盖原内容或改变已做的判定。</p>
+<div class="actions"><button id="save-note" type="submit">保存更正说明</button><button id="cancel-note" type="button">取消</button></div><p class="status-line" role="status" id="note-result"></p></form></details>
+</section>
+<details id="catalog" hidden><summary>可用设备及模拟特征</summary><dl id="devices"></dl></details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const protection = {protected:'有保护',unprotected:'未保护',unknown:'保护未知'};
+let selectedEvent='', requestKey='';
+const effects = v => [`快感 ${v.pleasure}/100`,`情绪 ${v.mood_delta >= 0 ? '+' : ''}${v.mood_delta}`,`压力 ${v.stress_delta}`].join('　');
+function make(tag, text, className) { const node = document.createElement(tag); if (text) node.textContent = text; if(className) node.className = className; return node; }
+function fillSelect(id,label,items){const select=$(id),current=select.value;select.replaceChildren(...[{id:'',label},...items].map(item=>{const option=make('option',item.label);option.value=item.id;return option;}));if(items.some(item=>item.id===current))select.value=current;}
+function display(data) {
+  const status = data.status || {};
+  const n = data.experience?.counts;
+  $('counts').textContent = n ? `本月登记：自慰 ${n.masturbation} 次，性交 ${n.intercourse} 次（有保护 ${n.protected}，未保护 ${n.unprotected}，未知 ${n.unknown}）` : '';
+  $('state').textContent = status.pregnant ? (status.simulation_days == null ? '已确认模拟怀孕' : `已确认模拟怀孕，${status.simulation_days} 个模拟日`) : '目前未确认模拟怀孕';
+  if (status.pending) $('state').textContent += `　${status.pending} 条待判定`;
+  $('effect').hidden = !data.active_effect;
+  if (data.active_effect) $('effect').textContent = '当前模拟反馈　' + effects(data.active_effect);
+  const entries = data.entries || []; const history = $('history'); history.replaceChildren();
+  if (!entries.length) history.append(make('p','本月没有符合条件的记录','empty'));
+  let day, list;
+  for (const row of entries) {
+    const stamp = row.at.slice(0,10);
+    if(stamp !== day) { day = stamp; list = make('ol','','records'); history.append(make('h3',day,'date'),list); }
+    const li = make('li'), time = make('time',row.at.slice(11,16)), body=make('div'), title=make('p','','kind');
+    time.dateTime=row.at; title.append(make('strong',row.label));
+    if(protection[row.protection]) title.append(make('span',protection[row.protection],'chip'));
+    body.append(title);
+    const detail = [row.origin === 'autonomous' ? '自主模拟' : row.origin==='archive'?'历史补录':null, row.location, row.effect?.device_label || row.device_label, row.outcome].filter(Boolean);
+    if(detail.length) body.append(make('p',detail.join('　'),'detail'));
+    if(row.effect){
+      body.append(make('p',effects(row.effect),'detail'));
+      const hormones=row.effect.hormones || {};
+      body.append(make('p',`催产素 +${hormones.oxytocin ?? 0}　催乳素 +${hormones.prolactin ?? 0}　内啡肽 +${hormones.endorphin ?? 0}（模拟单位）`,'detail'));
+    }
+    if(row.development){
+      const d=row.development;
+      body.append(make('p',`角色开发：熟悉度经验 +${d.practice}，恢复负荷 +${d.fatigue}，魅虫上脑 +${d.fantasy_focus}（入账时）`,'detail'));
+    }
+    if(row.note) body.append(make('p',row.note,'detail'));
+    for(const change of row.amendments||[])body.append(make('p',`${change.at.slice(0,16).replace('T',' ')} 更正：${change.note}`,'detail'));
+    const edit=make('button','追加更正','note-link');edit.type='button';edit.setAttribute('aria-label',`追加 ${stamp} ${row.at.slice(11,16)} ${row.label} 的更正`);
+    edit.addEventListener('click',()=>{selectedEvent=row.id;$('correction').hidden=false;$('correction').open=true;$('correcting').textContent=`${stamp} ${row.at.slice(11,16)} ${row.label}`;$('note-result').textContent='';$('note').value='';$('note').focus();});
+    body.append(edit);
+    li.append(time,body); list.append(li);
+  }
+  $('catalog').hidden = !(data.devices||[]).length;
+  $('devices').replaceChildren(...(data.devices||[]).flatMap(item=>[make('dt',item.name),make('dd',item.characteristic)]));
+  fillSelect('event-place','不记录地点',(data.places||[]).map(p=>({id:p.id,label:p.name})).sort((a,b)=>a.label.localeCompare(b.label,'zh-CN')));
+  $('place-help').textContent=data.places==null?'麦织地点库暂不可用，可不填地点。':'地点来自角色的麦织地点库。';
+  fillSelect('event-device','不记录设备',(data.devices||[]).map(d=>({id:d.id,label:d.name})));
+}
+let request=0;
+async function load() {
+  const current=++request;
+  try{
+    const info=await window.maibot.query('history',{month:$('month').value,filter:$('filter').value});
+    if(current!==request) return;
+    if(!info || info.success===false) throw Error(info?.error||'无法读取历史');
+    $('error').hidden=true; display(info);
+  }catch(err){if(current!==request) return; $('error').hidden=false; $('error').textContent='读取失败：'+err.message;}
+}
+const now = new Date(); $('month').value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+$('filters').addEventListener('submit', e=>{e.preventDefault();load();});
+$('dashboard').addEventListener('click',()=>window.maibot.navigate('overview',{}));
+$('settings').addEventListener('click',()=>window.maibot.navigate('settings',{}));
+const localNow=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16); $('happened').value=localNow;
+function updatePartner(){const partner=$('event-kind').value==='intercourse';$('partners').hidden=!partner;$('device-row').hidden=partner;$('consent').required=partner;}
+$('event-kind').addEventListener('change',updatePartner);updatePartner();
+$('archive-form').addEventListener('input',()=>{requestKey='';});
+$('archive-form').addEventListener('submit',async e=>{
+  e.preventDefault();const button=$('save-archive');
+  if(!requestKey)requestKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  button.disabled=true;$('archive-result').textContent='正在保存…';
+  try {
+    const result=await window.maibot.action('archive',{request_id:requestKey,kind:$('event-kind').value,happened_at:$('happened').value,protection:$('protection').value,consent:$('consent').checked,note:$('archive-note').value,place_id:$('event-place').value,device:$('device-row').hidden?'':$('event-device').value});
+    if(!result?.ok)throw Error(result?.error||'没有保存补录');
+    $('archive-result').textContent=result.duplicate?'这条记录已经保存。':'已补录到历史。';$('month').value=result.month;$('filter').value='all';await load();
+  } catch(error){$('archive-result').textContent=error.message;}finally{button.disabled=false;}
+});
+$('note-form').addEventListener('submit',async e=>{
+  e.preventDefault();const button=$('save-note');button.disabled=true;
+  try{const result=await window.maibot.action('add_note',{event_id:selectedEvent,note:$('note').value});if(!result?.ok)throw Error(result?.error||'更正未保存');$('note-result').textContent='更正说明已保存。';$('note').value='';await load();}
+  catch(error){$('note-result').textContent=error.message;}finally{button.disabled=false;}
+});
+$('cancel-note').addEventListener('click',()=>{$('correction').hidden=true;$('month').focus();});
+window.maibot.ready.then(load);
+</script>
+</html>

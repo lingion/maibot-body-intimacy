@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>私密健康控制台</title>
+<style>
+:root {color-scheme:light dark;--ground:#f5f3f7;--panel:#fefcfe;--ink:#231b28;--muted:#645b6b;--edge:#e4dee8;--accent:#942954;--wash:#f8e7ef;--good:#245d46;--bad:#942a46}
+@media(prefers-color-scheme:dark){:root{--ground:#1d1821;--panel:#29222e;--ink:#f5eef7;--muted:#c7bccd;--edge:#49404f;--accent:#ffa3ce;--wash:#45283a;--good:#9ce0bf;--bad:#ffb2c1}}
+* {box-sizing:border-box}
+body {margin:0;font:15px/1.6 "Geist","PingFang SC",system-ui,sans-serif;background:var(--ground);color:var(--ink)}
+main {max-width:1060px;margin:auto;padding:28px 28px 48px}
+header {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+h1 {font-size:clamp(28px,4.5vw,42px);line-height:1.2;letter-spacing:-.04em;margin:0 0 8px}
+h2 {font-size:20px;line-height:1.3;margin:0 0 12px}
+p {margin:0 0 10px}.muted {color:var(--muted);font-size:13px}
+button,select {font:inherit;border:1px solid var(--edge);padding:8px 12px;border-radius:8px;background:var(--panel);color:var(--ink)}
+button {cursor:pointer;min-height:42px}button:disabled {cursor:wait;opacity:.65}
+:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+nav {display:flex;gap:8px;flex-wrap:wrap}.primary {background:var(--wash);color:var(--accent);font-weight:650}
+article {padding:18px 20px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);min-width:0}
+.grid {display:grid;grid-template-columns:1fr 1.2fr;gap:16px;align-items:start}
+.wide {grid-column:1/-1}.layout {display:grid;grid-template-columns:minmax(180px,1fr) 1.2fr;gap:18px}
+.data {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:10px 18px}
+.data div {border-bottom:1px solid var(--edge);padding:3px 0 8px}.data dt {font-size:13px;color:var(--muted)}.data dd {margin:0;font-weight:640;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.reason {font-size:18px;font-weight:700;color:var(--accent)}.list {list-style:none;margin:8px 0 0;padding:0}.list li {padding:5px 0;border-bottom:1px solid var(--edge)}
+.good {color:var(--good)}.bad {color:var(--bad)}details summary{cursor:pointer;color:var(--muted);font-weight:620}
+label {display:block;margin:0 0 12px}select {max-width:100%;width:100%}input {margin-right:7px}.result {min-height:80px;border-left:3px solid var(--edge);padding-left:14px}
+#message {margin-bottom:12px}[hidden]{display:none!important}
+@media(max-width:690px){main{padding:20px 14px 40px}header{flex-wrap:wrap}.grid,.layout{grid-template-columns:1fr}.wide{grid-column:auto}article{padding:15px}}
+.metric-groups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;margin-top:16px}
+.metric-group h3 {font-size:15px;margin:0 0 4px}
+.metric-list {display:grid;gap:9px}
+.metric {padding:0 0 8px;border-bottom:1px solid var(--edge)}
+.metric-label {display:flex;justify-content:space-between;gap:10px;font-weight:640;align-items:baseline}
+.metric-label output {font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric meter {display:block;width:100%;height:12px;margin:4px 0;accent-color:var(--accent)}
+.metric .muted {margin:0}
+#development-state {margin-top:7px}
+@media(max-width:690px){.metric-groups{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>私密健康控制台</h1><p class="muted" id="checked">正在读取联动状态</p></div><nav aria-label="页面操作"><button id="refresh" type="button">刷新状态</button><button id="gestation" type="button">妊娠与产后</button><button id="history" type="button">查看记录</button><button id="settings" class="primary" type="button">调整设置</button></nav></header>
+<p id="message" class="bad" role="alert" hidden></p>
+<div class="grid">
+<article><h2>联动与周期</h2><dl class="data" id="signals"></dl></article>
+<article><h2>自主触发</h2><p id="reason" class="reason">正在检查条件</p><p id="activity" class="muted" role="status"></p><p id="attempt" class="muted"></p><dl class="data" id="quota"></dl><details><summary>查看全部触发条件</summary><ul id="conditions" class="list"></ul></details></article>
+<article class="wide"><h2>角色经历与次数</h2><p class="muted">已登记次数包含历史补录，首次记录日期不一定是首次经历。</p><dl class="data" id="experience"></dl></article>
+<article class="wide" aria-labelledby="development-heading">
+<header><div><h2 id="development-heading">角色开发与短时状态</h2><p class="muted">长期熟悉度来自正式完成的记录。短时状态随身体时钟恢复。</p></div></header>
+<p id="development-state" class="muted" role="status">正在读取角色属性。</p>
+<div id="development-groups" class="metric-groups"></div>
+<details id="development-devices" hidden><summary>查看设备熟练度</summary><div class="metric-list" id="device-mastery"></div></details>
+</article>
+<article class="wide">
+<h2>活动反馈试算</h2><p class="muted">用当前身体状态比较自慰和性交的模拟反馈。试算不会写入记录或触发活动。</p>
+<div class="layout"><form id="preview-form">
+<label for="preview-kind">活动类型<select id="preview-kind"><option value="masturbation">自慰</option><option value="intercourse">性交</option></select></label>
+<label id="device-row" for="device">设备<select id="device" required></select></label><p id="device-feature" class="muted"></p>
+<label>模拟强度（0 至 100）<input id="intensity" type="number" min="0" max="100" value="60" required></label>
+<label>持续时间（模拟分钟）<input id="duration" type="number" min="1" max="120" value="12" required></label>
+<label for="outcome">结果设定<select id="outcome"><option value="unknown">未知</option><option value="yes">达到高潮</option><option value="no">未达到高潮</option></select></label>
+<button class="primary" id="preview" type="submit" disabled>试算反馈</button></form>
+<div class="result"><p id="preview-status" class="muted" role="status">选择设备后查看模拟反馈。</p><dl id="effects" class="data"></dl><details id="recovery" hidden><summary>查看恢复过程</summary><ul id="recovery-points" class="list"></ul></details></div>
+</div>
+</article>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const phases = {follicular:'卵泡期', ovulation:'排卵期', luteal:'黄体期', pregnancy:'模拟怀孕'};
+const number = value => value == null ? '未同步' : Number(value).toLocaleString('zh-CN', {maximumFractionDigits:2});
+const signed = value => value == null ? '未同步' : `${value > 0 ? '+' : ''}${number(value)}`;
+function text(id,value){ $(id).textContent=value; }
+function node(tag,value,cls){const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;return el;}
+function stats(id,rows){$(id).replaceChildren(...rows.map(([label,value])=>{const row=document.createElement('div');row.append(node('dt',label),node('dd',String(value)));return row;}));}
+let devices = [], refreshId = 0, previewId = 0, bodyReady = false;
+function setDevice(){
+ const solo=$('preview-kind').value==='masturbation';
+ const found=devices.find(item=>item.id===$('device').value);
+ $('device-row').hidden=!solo;$('device').disabled=!solo;
+ text('device-feature',solo ? found?.characteristic||'暂无可用设备' : '使用角色的性交敏感度；未知结果保持未知。');
+ $('preview').disabled=!bodyReady||(solo&&!devices.length);
+}
+function metricCard(row){
+ const box=node('div','','metric'), title=node('div','','metric-label');
+ const value=row.disabled?'未启用':row.value==null?'未同步':`${number(row.value)} / 100`;
+ title.append(node('span',row.label),node('output',value));
+ box.append(title);
+ if(!row.disabled&&row.value!=null){
+   const gauge=document.createElement('meter');gauge.min=0;gauge.max=100;gauge.value=row.value;
+   gauge.setAttribute('aria-label',row.label);box.append(gauge);
+ }
+ if(row.description)box.append(node('p',row.description,'muted'));
+ if(row.detail)box.append(node('p',row.detail,'muted'));
+ return box;
+}
+async function refreshDevelopment(){
+ const current=refreshId;
+ try{
+   const data=await window.maibot.query('development',{});
+   if(current!==refreshId)return;
+   if(!data?.ok)throw Error('未收到属性。');
+   text('development-state',!data.enabled?'角色开发属性已关闭。可在调整设置中启用。':
+     data.body_available?'分数范围为 0 至 100。短时状态不表示真实生理变化。':'身体时钟未同步，仅显示长期累计。');
+   const definitions=[['长期属性',['development','solo','partner','laxity']],
+     ['当前敏感度',['solo_sensitivity','partner_sensitivity','external_sensitivity','internal_sensitivity']],
+     ['放松与恢复',['relaxation','tolerance','fatigue','afterglow']],
+     ['幻想状态',['fantasy_focus']]];
+   const byKey=new Map((data.metrics||[]).map(item=>[item.key,item]));
+   const laxity=data.laxity_breakdown;
+   if(laxity&&byKey.has('laxity')){
+     byKey.get('laxity').detail=`基础 ${number(laxity.baseline)}；年龄 ${laxity.age==null?'未设定':`${laxity.age} 岁，+${number(laxity.age_contribution)}`}；${laxity.completed_intercourse} 条正式记录，+${number(laxity.experience_contribution)}。`;
+   }
+   $('development-groups').replaceChildren(...(data.enabled?definitions:[]).map(([label,keys])=>{
+     const group=node('section','','metric-group'), list=node('div','','metric-list');
+     list.append(...keys.map(key=>metricCard(byKey.get(key))));
+     group.append(node('h3',label),list);return group;
+   }));
+   $('development-devices').hidden=!data.devices?.length;
+   $('device-mastery').replaceChildren(...(data.devices||[]).map(device=>metricCard({label:device.name,value:device.value})));
+ }catch(error){if(current===refreshId)text('development-state','读取失败，可用顶部按钮刷新。'+error.message);}
+}
+async function refresh(){
+  const current=++refreshId; $('refresh').disabled=true; $('message').hidden=true;
+  const progression=refreshDevelopment();
+  try{
+    const info=await window.maibot.query('overview',{});
+    if(current!==refreshId)return;
+    if(!info?.autonomy)throw new Error(info?.error || '无法读取控制台');
+    const a=info.autonomy;
+    text('checked',info.poller?.error || '更新于 '+info.checked_at.slice(0,19).replace('T',' '));
+    const h=info.experience;
+    if(h)stats('experience',[
+      ['性交经历',({unknown:'未知',none:'设定为无既往经历',experienced:'有经历'})[h.experience]],
+      ['自慰记录',h.counts.masturbation+' 次'],['性交记录',h.counts.intercourse+' 次'],
+      ['有保护／未保护／未知',`${h.counts.protected} / ${h.counts.unprotected} / ${h.counts.unknown} 次`],
+      ['首次性交记录',h.first_recorded_at?.slice(0,16).replace('T',' ')||'暂无'],
+      ['补录：自慰／性交',`${h.archive_counts.masturbation} / ${h.archive_counts.intercourse} 次`]
+    ]);
+    stats('signals',[['麦麦身体',info.body_ok?'已连通':'不可读'],['麦织',info.life_ok?'已连通':'不可读或停用'],
+      ['周期',info.cycle_ready?(info.menstruating?'经期':phases[info.phase]||'暂未确定'):'未同步'],['压力 / 疼痛',`${number(info.stress)} / ${number(info.pain)}`],
+      ['雌二醇 / 孕酮（相对值）',`${number(info.estrogen)} / ${number(info.progesterone)}`],
+      ['模拟排卵中心',info.cycle_peak==null?'未同步':`周期第 ${number(info.cycle_peak+1)} 天附近`],
+      ['模拟怀孕',info.pregnancy.pregnant?'已确认':info.pregnancy.pending ? `${info.pregnancy.pending} 条待判定`:'未确认']]);
+    text('reason',info.activity?.label || a.reason || '当前可以参与自主抽样');
+    text('activity',info.activity?`${info.activity.device} · ${info.activity.location} · 剩余 ${number(info.activity.remaining_minutes)} 模拟分钟`:info.recovery?'活动反馈正在恢复':'');
+    text('attempt',info.last_attempt ? '最近一次检查：'+info.last_attempt.at.slice(11,16)+'，'+info.last_attempt.result : '还没有自动检查记录');
+    stats('quota',[['所在地点',a.location||'未同步'],['模拟欲望',info.body_ok?`${number(a.desire)} / 100`:'未同步'],
+      ['今日次数',`${a.today} / ${a.daily_max}`],['冷却剩余',`${number(a.cooldown_minutes)} 分钟`],
+      ['条件通过时的单次概率',info.body_ok?`${number(a.probability*100)}%`:'未同步'],['检查间隔',`${info.interval_minutes} 分钟`]]);
+    $('conditions').replaceChildren(...a.checks.map(row=>node('li',`${row.label}：${row.passed?'通过':row.reason}`,row.passed?'good':'bad')));
+    const selected=$('device').value; devices=info.devices || [];
+    $('device').replaceChildren(...devices.map(item=>{const option=node('option',item.name);option.value=item.id;return option;}));
+    $('device').value=devices.some(item=>item.id===selected)?selected:devices.some(item=>item.id===info.preferred_device)?info.preferred_device:devices[0]?.id||'';
+    bodyReady=info.body_ok;setDevice();
+  }catch(error){if(current===refreshId){$('message').hidden=false;text('message','读取失败：'+error.message);}}
+  finally{await progression;if(current===refreshId)$('refresh').disabled=false;}
+}
+$('preview-form').addEventListener('submit',async event=>{
+  event.preventDefault(); const current=++previewId; const device=$('device').value;const kind=$('preview-kind').value;const resultChoice=$('outcome').value;const reached=resultChoice==='yes';
+  text('preview-status','正在按当前身体状态试算…'); $('effects').replaceChildren();$('recovery').hidden=true;
+  try{
+    const result=await window.maibot.query('preview',{device,kind,reached,outcome:resultChoice==='unknown'?'unknown':'given',intensity:$('intensity').valueAsNumber,duration_minutes:$('duration').valueAsNumber});
+    if(current!==previewId)return;
+    if(!result?.ok)throw new Error(result?.error||'试算失败');
+    const e=result.effect; text('preview-status',(e.device_label||'性交')+' · '+(e.orgasm==null?'结果未知':'模拟反馈'));
+    stats('effects',[['快感',`${number(e.pleasure)} / 100`],['情绪变化',signed(e.mood_delta)],['压力变化',signed(e.stress_delta)],
+      ['催产素偏移',signed(e.hormones.oxytocin)],['催乳素偏移',signed(e.hormones.prolactin)],['内啡肽偏移',signed(e.hormones.endorphin)]]);
+    $('recovery-points').replaceChildren(...result.recovery.map(p=>node('li',`${p.minutes} 分钟后：情绪 ${signed(p.mood_delta)}，压力 ${signed(p.stress_delta)}，催乳素 ${signed(p.hormones.prolactin)}`)));
+    $('recovery').hidden=false;
+  }catch(error){if(current===previewId)text('preview-status',error.message);}
+});
+$('device').addEventListener('change',setDevice); $('preview-kind').addEventListener('change',setDevice); $('refresh').addEventListener('click',refresh);
+$('history').addEventListener('click',()=>window.maibot.navigate('history',{}));
+$('gestation').addEventListener('click',()=>window.maibot.navigate('gestation',{}));
+$('settings').addEventListener('click',()=>window.maibot.navigate('settings',{}));
+window.maibot.ready.then(refresh);
+</script>
+</body>
+</html>

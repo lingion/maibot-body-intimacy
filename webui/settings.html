@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>私密健康设置</title>
+<style>
+:root{color-scheme:light dark;--ground:#f5f3f7;--panel:#fefcfe;--ink:#231b28;--muted:#625969;--edge:#ddd5e1;--accent:#942954;--wash:#f8e7ef;--error:#8b233d}
+:root.dark{--ground:#1d1821;--panel:#29222e;--ink:#f5eef7;--muted:#c7bccd;--edge:#625666;--accent:#ffa3ce;--wash:#45283a;--error:#ffb2c1}
+*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.6 Geist,"PingFang SC",system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:28px 22px 48px}h1{font-size:clamp(28px,5vw,42px);line-height:1.2;letter-spacing:-.04em;margin:0 0 9px}h2,h3{margin:0 0 10px}h3{font-size:15px;color:var(--accent)}p{margin:0 0 10px}header,footer{display:flex;justify-content:space-between;gap:16px;align-items:start;margin-bottom:16px}nav{display:flex;gap:8px;flex-wrap:wrap}button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:7px 11px}button{min-height:42px;cursor:pointer}button:disabled{cursor:default;opacity:.6}.primary{background:var(--wash);color:var(--accent);font-weight:650}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.muted{font-size:13px;color:var(--muted)}.sections{display:grid;gap:12px}details{border:1px solid var(--edge);background:var(--panel);border-radius:13px;padding:14px 18px}summary{cursor:pointer;font-weight:700;font-size:17px}details>p{margin-top:8px}fieldset{border:0;border-top:1px solid var(--edge);margin:14px 0 0;padding:10px 0 0;min-width:0}legend{padding-right:10px;color:var(--accent);font-weight:650}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}.field>label{display:block;font-weight:650}.field input:not([type=checkbox]),.field textarea,.field select{width:100%;min-height:40px}.field textarea{resize:vertical;min-height:74px}.field .muted{margin:5px 0 0}.field.wide{grid-column:1/-1}.field .switch{display:flex;align-items:center;gap:8px;min-height:38px}.picker{display:grid;gap:8px}.picker ul{list-style:none;padding:0;margin:0;display:grid;gap:5px}.picker li{display:flex;align-items:center;justify-content:space-between;gap:9px;border-bottom:1px solid var(--edge);padding:3px 0 5px}.picker li button{min-height:32px;font-size:13px}.device-list{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 15px}.device-list label{display:flex;gap:7px;align-items:baseline;min-height:30px}.error{color:var(--error)}footer{margin-top:18px;align-items:center}footer p{margin:0}.toolbar{display:flex;gap:8px}.switch input,.device-list input{width:1.15em;height:1.15em;accent-color:var(--accent)}
+@media(max-width:660px){main{padding:18px 14px 26px}header,footer{flex-wrap:wrap}.fields,.device-list{grid-template-columns:1fr}.field.wide{grid-column:auto}}
+</style>
+</head>
+<body><main>
+<header><div><h1>私密健康设置</h1><p class="muted">调节角色的自主安排、模拟反馈和私聊表达。</p></div><nav aria-label="切换页面"><button type="button" id="overview">返回控制台</button><button type="button" id="history">查看记录</button></nav></header>
+<form id="settings"><div class="sections" id="sections"></div>
+<footer><p role="status" id="notice" class="muted">正在读取设置</p><div class="toolbar"><button type="button" id="reload">重新载入</button><button type="submit" id="save" class="primary" disabled>保存设置</button></div></footer></form>
+</main><script>
+const $ = id=>document.getElementById(id);
+const make=(tag,content='',cls='')=>{const e=document.createElement(tag);e.textContent=content;if(cls)e.className=cls;return e;};
+const clones = value => JSON.parse(JSON.stringify(value));
+let snapshot=null, values={}, saving=false;
+function message(text,error=false){$('notice').textContent=text;$('notice').className=error?'error':'muted';}
+function patch(){const out={};if(snapshot)for(const group of snapshot.groups){for(const field of group.fields){const key=field.key;if(JSON.stringify(values[group.key][key])!==JSON.stringify(snapshot.values[group.key][key]))(out[group.key]??={})[key]=values[group.key][key];}}return out;}
+function touched(){ $('save').disabled=saving||!Object.keys(patch()).length; }
+function render(data, preserve=false){
+  const open=preserve?new Set([...$('sections').querySelectorAll('details[open]')].map(e=>e.dataset.group)):new Set(['autonomy']);
+  snapshot=data; values=clones(data.values);
+  const catalogs={devices:data.devices.map(device=>({id:device.id,label:device.label,description:device.description})),
+    private_locations:data.places?.map(place=>({id:place.id,label:place.name,description:place.outdoor?'室外':'室内'}))??null};
+  const preferences={devices:'preferred_device',private_locations:'preferred_location'};
+  const refreshPreference={};
+  function option(label,value){const item=make('option',label);item.value=value;return item;}
+
+  $('sections').replaceChildren(...data.groups.map(group=>{
+    const section=make('details');section.open=open.has(group.key);section.dataset.group=group.key;
+    section.append(make('summary',group.label),make('p',group.description,'muted'));
+    const blocks=new Map();
+    for(const field of group.fields){
+      if(!blocks.has(field.group)){const block=make('fieldset'),fields=make('div','','fields');block.append(make('legend',field.group),fields);blocks.set(field.group,fields);section.append(block);}
+      const block=blocks.get(field.group), id=`input-${group.key}-${field.key}`, helpId=id+'-help';
+      const row=make('div','','field');const label=make('label',field.label);label.htmlFor=id;
+      const description=make('p',field.description,'muted');description.id=helpId;
+      const value=values[group.key][field.key];
+      if(Object.hasOwn(preferences,field.key)){
+        row.classList.add('wide');const set=make('fieldset');set.append(make('legend',field.label));set.setAttribute('aria-describedby',helpId);
+        const picker=make('div','','picker'), list=make('ul'), select=make('select'), catalog=catalogs[field.key]; select.id=id;
+        const place=field.key==='private_locations';
+        select.setAttribute('aria-label',place?'从麦织地点库添加地点':'从设备库添加设备');select.setAttribute('aria-describedby',helpId);
+        function draw(){
+          const selected=values[group.key][field.key], byId=new Map((catalog||[]).map(x=>[x.id,x]));
+          list.replaceChildren(...selected.map(key=>{
+            const item=byId.get(key),li=make('li'),name=make('span',item?.label||(catalog?'已失效的选项':'已保存的选项'));
+            if(item?.description)name.append(make('span',' · '+item.description,'muted'));
+            const remove=make('button','移除');remove.type='button';remove.disabled=catalog===null;remove.setAttribute('aria-label','移除 '+name.textContent);
+            remove.addEventListener('click',()=>{values[group.key][field.key]=selected.filter(id=>id!==key);if(values[group.key][preferences[field.key]]===key)values[group.key][preferences[field.key]]='';draw();refreshPreference[field.key]?.();touched();const next=list.querySelector('button');if(next)next.focus();else select.focus();});li.append(name,remove);return li;
+          }));
+          const available=(catalog||[]).filter(x=>!selected.includes(x.id)).sort((a,b)=>a.label.localeCompare(b.label,'zh-CN'));
+          select.replaceChildren(option(!catalog?'麦织地点库暂不可用':available.length?(place?'添加地点…':'添加设备…'):'已选中全部条目',''));
+          for(const item of available)select.append(option(item.label+(place&&item.description?' · '+item.description:''),item.id));
+          select.disabled=!available.length;
+        }
+        select.addEventListener('change',()=>{if(select.value){values[group.key][field.key]=[...values[group.key][field.key],select.value];draw();refreshPreference[field.key]?.();touched();}});
+        draw();picker.append(list,select);set.append(description,picker);row.append(set);block.append(row);continue;
+      }
+      let input;
+      const source=Object.keys(preferences).find(key=>preferences[key]===field.key);
+      if(source){
+        input=make('select');
+        function update(){const catalog=catalogs[source], selected=values[group.key][source];
+          input.replaceChildren(option('无偏好',''));
+          for(const item of catalog||[])if(selected.includes(item.id))input.append(option(item.label,item.id));
+          const current=values[group.key][field.key];if(current&&![...input.options].some(item=>item.value===current))input.append(option('已保存选项（未在清单中）',current));
+          input.value=current;input.disabled=catalog===null;
+        }
+        refreshPreference[source]=update;update();
+      }else if(field.choices){
+        input=make('select');for(const [key,name] of Object.entries(field.choices))input.append(option(name,key));input.value=value;
+      }else if(field.multiline||field.type==='array'){
+        row.classList.add('wide');input=make('textarea');input.rows=field.multiline?4:3;input.value=Array.isArray(value)?value.join('\n'):value;
+        if(field.type==='array')description.textContent+='。每行一项。';
+        if(field.max_length)input.maxLength=field.max_length;
+      }else{
+        input=make('input');input.type=field.key==='character_birth_date'?'date':field.type==='boolean'?'checkbox':['integer','number'].includes(field.type)?'number':'text';
+        if(input.type==='checkbox')input.checked=value;else input.value=value;
+        if(input.type==='number'){input.required=true; input.step=field.type==='integer'?'1':'any';if(field.min!=null)input.min=field.min;if(field.max!=null)input.max=field.max;}
+      }
+      input.id=id;input.setAttribute('aria-describedby',helpId);
+      input.addEventListener('input',()=>{values[group.key][field.key]=input.type==='checkbox'?input.checked:input.type==='number'?input.valueAsNumber:field.type==='array'?input.value.split('\n').map(x=>x.trim()).filter(Boolean):input.value;touched();});
+      if(input.type==='checkbox'){label.className='switch';label.prepend(input);row.append(label,description);}else{row.append(label,input,description);}
+      block.append(row);
+    }
+    return section;
+  })); touched();
+}
+async function load(){
+  $('reload').disabled=true;
+  try{const result=await window.maibot.query('settings',{});if(!result?.groups)throw Error('未收到设置');render(result);message('可以展开分组修改。只有保存后才会生效。');}
+  catch(error){message('读取失败。请重新载入。'+error.message,true);}finally{$('reload').disabled=false;}
+}
+$('settings').addEventListener('submit',async event=>{
+  event.preventDefault();const changes=patch();if(saving||!Object.keys(changes).length)return;
+  saving=true;touched();$('reload').disabled=true;message('正在验证和保存…');
+  try{const result=await window.maibot.action('save',{revision:snapshot.revision,patch_json:JSON.stringify(changes)});if(!result?.ok)throw Error(result?.error||'参数未保存');render(result,true);message('设置已保存。');}
+  catch(error){message(error.message,true);}finally{saving=false;touched();$('reload').disabled=false;}
+});
+function leave(action){if(!Object.keys(patch()).length||window.confirm('放弃尚未保存的更改？'))action();}
+$('reload').addEventListener('click',()=>leave(load));$('overview').addEventListener('click',()=>leave(()=>window.maibot.navigate('overview',{})));$('history').addEventListener('click',()=>leave(()=>window.maibot.navigate('history',{})));
+window.maibot.ready.then(load);
+</script></body></html>

@@ -1,0 +1,308 @@
+{
+  "schema_version": 2,
+  "required_capabilities": [
+    "custom_pages",
+    "structured_arguments"
+  ],
+  "workspace_title": "私密健康",
+  "pages": [
+    {
+      "id": "overview",
+      "title": "私密健康控制台",
+      "description": "联动状态、自主触发和参数试算",
+      "icon": "chart",
+      "mode": "custom",
+      "entry": "webui/overview.html",
+      "layout": "document",
+      "queries": {
+        "overview": {
+          "api": "private_overview",
+          "version": "1"
+        },
+        "preview": {
+          "api": "preview_feedback",
+          "version": "1",
+          "parameters": {
+            "device": {
+              "type": "string",
+              "required": true,
+              "max_length": 32
+            },
+            "reached": {
+              "type": "boolean",
+              "required": true
+            },
+            "intensity": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "required": false
+            },
+            "duration_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "required": false
+            },
+            "kind": {
+              "type": "string",
+              "choices": [
+                "masturbation",
+                "intercourse"
+              ]
+            },
+            "outcome": {
+              "type": "string",
+              "choices": [
+                "given",
+                "unknown"
+              ]
+            }
+          }
+        },
+        "development": {
+          "api": "read_development",
+          "version": "1"
+        }
+      }
+    },
+    {
+      "id": "gestation",
+      "title": "妊娠与产后",
+      "description": "模拟孕周、胎儿里程碑、产程与产后恢复",
+      "icon": "chart",
+      "mode": "custom",
+      "entry": "webui/gestation.html",
+      "layout": "document",
+      "queries": {
+        "gestation": {
+          "api": "read_gestation",
+          "parameters": {
+            "case_id": {
+              "type": "string",
+              "max_length": 32
+            }
+          }
+        },
+        "preview": {
+          "api": "preview_gestation",
+          "parameters": {
+            "day": {
+              "type": "integer",
+              "required": true,
+              "minimum": 0,
+              "maximum": 290
+            }
+          }
+        }
+      },
+      "actions": {
+        "operate": {
+          "api": "operate_gestation",
+          "parameters": {
+            "case_id": {
+              "type": "string",
+              "max_length": 32,
+              "required": true
+            },
+            "action": {
+              "type": "string",
+              "required": true,
+              "choices": [
+                "labor",
+                "pause",
+                "resume",
+                "birth",
+                "other",
+                "feeding",
+                "care",
+                "correct",
+                "rebase"
+              ]
+            },
+            "request_id": {
+              "type": "string",
+              "required": true,
+              "max_length": 72
+            },
+            "reason": {
+              "type": "string",
+              "max_length": 500
+            },
+            "feeding": {
+              "type": "string",
+              "choices": [
+                "unknown",
+                "lactation",
+                "other"
+              ]
+            },
+            "care": {
+              "type": "string",
+              "choices": [
+                "feeding",
+                "sleep",
+                "wake",
+                "comfort",
+                "care"
+              ]
+            }
+          },
+          "confirmation": "保存所选妊娠、时钟或照护操作？"
+        },
+        "schedule": {
+          "api": "schedule_gestation",
+          "confirmation": "把这项普通活动加入麦织？只写入选定的普通活动和时间。",
+          "parameters": {
+            "case_id": {
+              "type": "string",
+              "max_length": 32,
+              "required": true
+            },
+            "suggestion": {
+              "type": "string",
+              "choices": [
+                "rest",
+                "check_in",
+                "care"
+              ],
+              "required": true
+            },
+            "start": {
+              "type": "string",
+              "max_length": 40,
+              "required": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "history",
+      "title": "私密健康记录",
+      "description": "按月份查看私密活动、保护状态和怀孕事件",
+      "icon": "list",
+      "mode": "custom",
+      "entry": "webui/history.html",
+      "layout": "document",
+      "queries": {
+        "history": {
+          "api": "private_history",
+          "version": "1",
+          "parameters": {
+            "month": {
+              "type": "string",
+              "max_length": 7,
+              "required": false
+            },
+            "filter": {
+              "type": "string",
+              "choices": [
+                "all",
+                "sexual_activity",
+                "pregnancy"
+              ],
+              "required": false
+            }
+          }
+        }
+      },
+      "actions": {
+        "archive": {
+          "api": "archive_activity",
+          "confirmation": "将这条过去的活动写入私密历史？此操作只补录历史，不触发模拟怀孕或身体反馈。",
+          "parameters": {
+            "request_id": {
+              "type": "string",
+              "max_length": 72,
+              "required": true
+            },
+            "kind": {
+              "type": "string",
+              "choices": [
+                "masturbation",
+                "intercourse"
+              ],
+              "required": true
+            },
+            "happened_at": {
+              "type": "string",
+              "max_length": 40,
+              "required": true
+            },
+            "protection": {
+              "type": "string",
+              "max_length": 20,
+              "required": true
+            },
+            "consent": {
+              "type": "boolean",
+              "required": false
+            },
+            "note": {
+              "type": "string",
+              "max_length": 500,
+              "required": false
+            },
+            "place_id": {
+              "type": "string",
+              "max_length": 64,
+              "required": false
+            },
+            "device": {
+              "type": "string",
+              "max_length": 32,
+              "required": false
+            }
+          }
+        },
+        "add_note": {
+          "api": "add_record_note",
+          "parameters": {
+            "event_id": {
+              "type": "string",
+              "max_length": 64,
+              "required": true
+            },
+            "note": {
+              "type": "string",
+              "max_length": 500,
+              "required": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "settings",
+      "title": "私密健康设置",
+      "description": "编辑自主安排、模拟参数和私聊提示词",
+      "icon": "settings",
+      "mode": "custom",
+      "entry": "webui/settings.html",
+      "layout": "document",
+      "queries": {
+        "settings": {
+          "api": "read_panel_settings"
+        }
+      },
+      "actions": {
+        "save": {
+          "api": "save_panel_settings",
+          "parameters": {
+            "revision": {
+              "type": "string",
+              "max_length": 64,
+              "required": true
+            },
+            "patch_json": {
+              "type": "string",
+              "max_length": 16000,
+              "required": true
+            }
+          }
+        }
+      }
+    }
+  ]
+}

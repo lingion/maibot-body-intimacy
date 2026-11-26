@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>妊娠与产后</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f3f7;--text:#231b28;--sub:#62576a;--paper:#fefcfe;--line:#d9d0dc;--accent:#912651;--wash:#f8e7ef}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1821;--text:#f5eef7;--sub:#c7bccd;--paper:#29222e;--line:#675a6c;--accent:#ffa3ce;--wash:#45283a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Geist","PingFang SC",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:clamp(16px,4vw,42px)}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,6vw,48px);line-height:1.18}h2{font-size:20px;margin-bottom:8px}h3{font-size:16px;margin-bottom:8px}.muted,small{color:var(--sub)}small{display:block}
+header,nav,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}header{justify-content:space-between;margin-bottom:20px}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);padding:8px 12px;border-radius:8px;min-height:44px;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.65;cursor:wait}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+label{display:grid;gap:4px}.primary{color:var(--accent);background:var(--wash);font-weight:650}.notice{margin:12px 0;color:var(--accent);min-height:1.6em}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(14px,3vw,24px);min-width:0}
+#summary{margin:12px 0;border-inline-start:4px solid var(--accent);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#stage{font-size:clamp(22px,4vw,34px);line-height:1.2}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:14px 0;align-items:start}
+.stack{display:grid;gap:14px}dl,ol{margin:0;padding:0}dl div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--line)}dd{margin:0;text-align:right;font-weight:620;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ol{padding-inline-start:22px}li{padding:6px 0}li+li{border-top:1px solid var(--line)}
+details summary{cursor:pointer;font-weight:650}.section-gap{margin:12px 0}.audit{color:var(--sub);text-decoration:line-through}
+#trend-svg{width:100%;height:100px;display:block;color:var(--accent)}.hscroll{max-height:490px;overflow:auto}.detail-gap{margin-top:12px}textarea{width:100%;min-height:80px}
+[hidden]{display:none!important}@media(max-width:680px){.grid,#summary{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>妊娠与产后</h1><p class="muted">角色模拟。孕周、发育和激素数值不用于真人判断。</p></div><nav aria-label="页面操作"><button id="overview" type="button">返回控制台</button><button id="refresh" type="button">刷新</button></nav></header>
+<div class="row"><label for="case">妊娠记录<select id="case"><option value="">当前或最近一次</option></select></label><p class="muted" id="poll"></p></div>
+<p class="notice" id="notice" role="status"></p>
+<section class="sheet" id="summary" aria-label="当前阶段">
+<div><h2 id="stage">正在读取</h2><p class="muted" id="summary-note"></p></div><dl id="clock"></dl>
+</section>
+<section class="sheet" id="actions" hidden>
+<h2>确认与照护</h2><p class="muted" id="action-help"></p>
+<div class="row section-gap">
+<button data-op="labor" class="primary" type="button">确认开始产程</button>
+<button data-op="pause" type="button">暂停产程</button>
+<button data-op="resume" type="button">继续产程</button>
+<button data-op="rebase" type="button">保留进度并接回时钟</button>
+<label id="feeding-label" for="feeding">喂养设定<select id="feeding"><option value="unknown">暂不指定</option><option value="lactation">启用泌乳模拟</option><option value="other">其他喂养方式</option></select></label>
+<button data-op="birth" class="primary" type="button">确认出生</button><button data-op="feeding" type="button">保存喂养设定</button>
+<label id="care-label" for="care">新增照护<select id="care"><option value="feeding">记录喂养</option><option value="sleep">开始休息</option><option value="wake">结束休息</option><option value="comfort">记录安抚</option><option value="care">日常照护</option></select></label>
+<button data-op="care" type="button">登记照护</button>
+</div>
+<details id="other-box" class="detail-gap"><summary>其他妊娠结局</summary><p>进入相应恢复阶段，不创建出生记录。</p><button data-op="other" type="button">确认其他结局</button></details>
+<details id="correct-box" class="detail-gap"><summary>纠正误确认的结局</summary><p>保留原记录并标为撤销，返回确认前的进程。已有新的妊娠时不可纠正。</p><label for="reason">更正说明<textarea id="reason" maxlength="500" rows="3"></textarea></label><button data-op="correct" type="button">纠正结局</button></details>
+</section>
+<div class="grid" id="details" hidden>
+<div class="stack">
+<section class="sheet" id="fetal"><h2 id="fetal-title">发育与胎动</h2><dl id="fetal-stats"></dl></section>
+<section class="sheet" id="hormone-box"><h2>身体与激素</h2><p class="muted">各项为独立的模拟相对值。</p><dl id="hormones"></dl>
+<label class="detail-gap" for="trend-kind">查看模型走势<select id="trend-kind"></select></label>
+<svg id="trend-svg" aria-hidden="true" viewBox="0 0 290 95" preserveAspectRatio="none"><path fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg><p id="trend-text" class="muted"></p></section>
+<section class="sheet" id="suggestions" hidden><h2>麦织日程建议</h2><p class="muted">确认后写入普通活动与所选时间，已有日程有冲突时不会挪动。</p>
+<div class="row detail-gap"><label for="suggestion">建议<select id="suggestion"></select></label><label for="start">开始时间<input id="start" type="datetime-local"></label><button id="schedule" type="button">加入麦织</button></div><p id="suggestion-help" class="muted"></p></section>
+</div>
+<section class="sheet"><h2>里程碑和操作记录</h2><p class="muted" id="timeline-empty">暂无已记入日志的事件。</p><ol class="hscroll" id="timeline"></ol></section>
+</div>
+<details class="sheet detail-gap" id="preview"><summary>独立预演</summary><p class="muted">查看某日的模型快照。不会推进身体时间或改动记录。</p>
+<form class="row detail-gap" id="preview-form"><label for="preview-day">距模拟受孕天数<input type="number" id="preview-day" min="0" max="290" value="140" required></label><button type="submit">预演该日</button></form><dl id="preview-stats"></dl></details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const text=(id,value)=>{$(id).textContent=value;};
+const local=value=>value?.slice(0,19).replace('T',' ')||'';
+const n=value=>value==null?'未同步':Number(value).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const hormones={hcg:'hCG',estrogen:'雌激素',progesterone:'孕酮',placental_lactogen:'胎盘催乳素',relaxin:'松弛素',prolactin:'催乳素',oxytocin:'催产素'};
+const statuses={active:'进行中',pending:'待判定',ended:'已结束',negative:'未怀孕',superseded:'已关闭'};
+let current=null, request=0, busy=false, retry=null, lastCase=null, suggestions=[];
+function el(tag,value=''){const node=document.createElement(tag);node.textContent=value;return node;}
+function pairs(id, values){$(id).replaceChildren(...values.map(([label,value])=>{const row=el('div');row.append(el('dt',label),el('dd',String(value??'—')));return row;}));}
+function options(id, values){const select=$(id),old=select.value;const signature=JSON.stringify(values);if(select.dataset.options===signature)return;
+  select.dataset.options=signature;select.replaceChildren(...values.map(([value,label])=>{const o=el('option',label);o.value=value;return o;}));
+  if(values.some(([key])=>key===old))select.value=old;
+}
+function drawTrend(){
+ const key=$('trend-kind').value, values=(current?.trend||[]).map(p=>[p.day,p.values[key]]).filter(([,x])=>Number.isFinite(x));
+ const low=Math.min(...values.map(x=>x[1])), high=Math.max(...values.map(x=>x[1]));
+ const points=values.map(([,v],i)=>`${(i*280/Math.max(1,values.length-1)+5).toFixed(1)} ${(high===low?47:87-(v-low)*78/(high-low)).toFixed(1)}`);
+ $('trend-svg').querySelector('path').setAttribute('d',points.length?'M'+points.join(' L'):'');
+ text('trend-text',values.length?`模拟第 ${n(values[0][0])} 至 ${n(values.at(-1)[0])} 天：${n(values[0][1])} → ${n(values.at(-1)[1])}，范围 ${n(low)} 至 ${n(high)}。`:'无可显示的走势。');
+}
+function describeSuggestion(){text('suggestion-help',suggestions.find(x=>x.id===$('suggestion').value)?.description||'');}
+function render(data){
+ options('case',[['','当前或最近一次'],...(data.cases||[]).map(c=>[c.id,`${local(c.recorded_at)}（${statuses[c.status]||c.status}）`])]);
+ const g=current=data.gestation;
+ const worker=data.poller||{};
+ text('poll',worker.error||`推进任务${worker.running?'运行中':'未运行'}；妊娠时钟 ${n(data.speed)} 倍${worker.last_poll_age!=null?`，${worker.last_poll_age} 秒前检查`:''}。`);
+ text('stage',g?.phase_label||'暂无妊娠过程记录');
+ let note='确认妊娠后，在这里查看阶段、发育和恢复。';
+ if(g?.clock==='rollback')note='检测到身体时钟回退。显示保留的进度，重新连接后继续。';
+ else if(g?.clock==='offline')note='身体暂未同步。显示最近保存的进度，等待自动重试。';
+ else if(g?.case_status==='pending')note='达到设定的模拟时间后会显示判定结果。';
+ else if(g?.phase==='birth_ready')note='产程已完成模拟推进，角色正在等待。确认出生才会生成新生儿记录。';
+ else if(g?.phase==='labor_paused')note='产程进度已保留，点击继续时从暂停点恢复。';
+ else if(g?.phase==='due')note='已到预计日期，仍由你确认何时开始产程。';
+ else if(g?.case_status==='active')note='显示孕周与距模拟受孕天数分别计数。';
+ else if(g?.newborn)note='出生确认、照护记录和模拟日龄在这里持续可查。';
+ text('summary-note',note);
+ const allowed=new Set(g?.clock==='ready'?g.allowed_actions:[]);
+ if(g?.clock==='rollback'&&['active','ended','pending'].includes(g.case_status))allowed.add('rebase');
+ if(g?.clock==='ready'&&g.can_correct)allowed.add('correct');
+ for(const btn of document.querySelectorAll('[data-op]'))btn.hidden=!allowed.has(btn.dataset.op);
+ $('actions').hidden=!allowed.size;
+ $('other-box').hidden=!allowed.has('other');$('correct-box').hidden=!allowed.has('correct');
+ $('care-label').hidden=!allowed.has('care');$('feeding-label').hidden=!allowed.has('feeding')&&!allowed.has('birth');
+ if(g?.case_id!==lastCase){$('reason').value='';$('feeding').value=g?.newborn?.feeding||'unknown';lastCase=g?.case_id;retry=null;}
+ if(!g?.newborn&&allowed.has('birth'))text('action-help','可选择喂养方式，出生后还可以修改。');
+ else if(g?.newborn)text('action-help','这里登记喂养、休息和其他照护。');
+ else text('action-help','只有明确确认过的操作才会进入日志。');
+ const clock=[];
+ if(g?.pending_days!=null)clock.push(['离判定还有',n(g.pending_days)+' 模拟日']);
+ if(g?.gestation_week!=null)clock.push([g.active?'显示孕周':'结束时孕周',`${g.gestation_week} 周 ${g.gestation_weekday} 天`]);
+ if(g?.conception_days!=null)clock.push(['距模拟受孕',n(g.conception_days)+' 天']);
+ if(g?.days_to_due!=null)clock.push(['预计日期',g.days_to_due<0?'已过 '+n(-g.days_to_due)+' 天':'还剩 '+n(g.days_to_due)+' 天']);
+ if(g?.labor_remaining_hours!=null&&g.active)clock.push(['产程剩余',n(g.labor_remaining_hours)+' 模拟小时']);
+ if(g?.recovery_days!=null)clock.push(['恢复',`${n(g.recovery_days)} / ${n(g.recovery_target)} 模拟日`]);
+ pairs('clock',clock);
+ $('details').hidden=!g;
+ $('fetal').hidden=!g?.fetus&&!g?.newborn;
+ text('fetal-title',g?.newborn?'新生儿与照护':'发育与胎动');
+ const f=g?.fetus,b=g?.newborn;
+ pairs('fetal-stats',f?[['发育阶段',f.stage],['胎儿发育指数',n(f.growth_index)+' / 100'],['胎盘发育指数',n(f.placental_index)+' / 100'],
+   ['近 24 个模拟小时胎动',n(f.movement_last_24h)+' 次'],['最近记录',local(f.last_movement_at)||'暂无']]:
+   b?[['出生已确认于',local(b.born_at)],['模拟日龄',n(b.age_days)],['当前休息状态',b.sleeping?'休息中':'未标记休息'],
+      ['最近喂养',local(b.last_feeding_at)||'尚无记录'],['近 24 模拟小时喂养／照护',`${b.feeding_today??0} / ${b.care_today??0} 次`],
+      ['喂养设定',({lactation:'泌乳模拟',other:'其他方式',unknown:'未指定'})[b.feeding]]]:[]);
+ $('hormone-box').hidden=!g?.hormones;
+ pairs('hormones',Object.entries(g?.hormones||{}).map(([key,value])=>[hormones[key]||key,n(value)]).concat(
+     g?.body_effects?[['模拟精力负荷',n(g.body_effects.energy_cost)],['模拟疼痛目标',n(g.body_effects.pain_target)]]:[]));
+ options('trend-kind',Object.entries(hormones));drawTrend();
+ suggestions=g?.suggestions||[];$('suggestions').hidden=!suggestions.length;
+ options('suggestion',suggestions.map(x=>[x.id,x.label]));describeSuggestion();
+ $('timeline-empty').hidden=Boolean(g?.timeline?.length);
+ $('timeline').replaceChildren(...(g?.timeline||[]).slice().reverse().map(item=>{
+   const row=el('li');const title=el('strong',item.label);if(item.voided){title.className='audit';title.append('（已撤销）');}
+   row.append(title,el('small',[item.conception_day==null?'':`距受孕 ${n(item.conception_day)} 模拟天`,
+     item.recovery_day==null?'':`恢复第 ${n(item.recovery_day)} 天`,local(item.at),item.note].filter(Boolean).join('，')));
+   return row;
+ }));
+}
+async function refresh(manual=false){
+ if(busy)return;
+ const serial=++request;
+ if(manual)$('refresh').disabled=true;
+ try{
+  const selected=$('case').value;
+  const data=await window.maibot.query('gestation',selected?{case_id:selected}:{});
+  if(serial!==request||busy)return;
+  if(!data?.ok)throw Error('找不到妊娠数据。');render(data);
+  if($('notice').dataset.failed){delete $('notice').dataset.failed;text('notice','同步已恢复。');}
+ }catch(error){
+  if(serial!==request)return;
+  $('notice').dataset.failed='true';text('notice','读取失败，页面显示的是上次结果：'+error.message);
+ }finally{if(manual)$('refresh').disabled=false;}
+}
+async function operation(btn,route,args){
+ if(busy||!current)return;
+ busy=true;btn.disabled=true;++request;text('notice','');
+ if(route==='operate'){
+   const key=JSON.stringify(args);
+   if(retry?.key!==key)retry={key,id:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};
+   args={...args,request_id:retry.id};
+ }
+ try{
+   const result=await window.maibot.action(route,args);
+   if(!result?.ok)throw Error(result?.error||'未保存。');
+   retry=null;
+   if(args.action==='correct')$('reason').value='';
+   text('notice',result.duplicate?'这项操作已保存。':result.title?`已加入麦织：${result.title}。`:'已保存。');
+ }catch(error){text('notice',error.message==='Action cancelled'?'已取消。':error.message);}finally{busy=false;btn.disabled=false;await refresh();}
+}
+for(const btn of document.querySelectorAll('[data-op]'))btn.addEventListener('click',()=>{
+ const action=btn.dataset.op; if(!current||busy)return;
+ const args={case_id:current.case_id,action};
+ if(action==='birth'||action==='feeding')args.feeding=$('feeding').value;
+ if(action==='care')args.care=$('care').value;
+ if(action==='correct'){args.reason=$('reason').value.trim();if(!args.reason){text('notice','请填写更正说明。');$('reason').focus();return;}}
+ operation(btn,'operate',args);
+});
+$('schedule').addEventListener('click',()=>{
+ const t=new Date($('start').value);
+ if(!Number.isFinite(t.valueOf())||t<=new Date()){text('notice','请先选择未来的开始时间。');$('start').focus();return;}
+ operation($('schedule'),'schedule',{case_id:current.case_id,suggestion:$('suggestion').value,start:t.toISOString()});
+});
+$('preview-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ try{const r=await window.maibot.query('preview',{day:$('preview-day').valueAsNumber});const g=r?.gestation;if(!r?.ok||!g)throw Error(r?.error||'无法预演');
+    pairs('preview-stats',[['阶段',g.phase_label],['显示孕周',g.gestation_week+' 周 '+g.gestation_weekday+' 天'],
+      ['发育指数',n(g.fetus?.growth_index)],...Object.entries(g.hormones).map(([key,v])=>[hormones[key],n(v)])]);
+ }catch(e){text('notice',e.message);}
+});
+$('overview').addEventListener('click',()=>window.maibot.navigate('overview',{}));
+$('refresh').addEventListener('click',()=>refresh(true));$('case').addEventListener('change',()=>refresh(true));
+$('trend-kind').addEventListener('change',drawTrend);$('suggestion').addEventListener('change',describeSuggestion);
+window.maibot.ready.then(()=>{refresh();setInterval(()=>{if(!document.hidden)refresh();},15000);});
+</script>
+</body>
+</html>
