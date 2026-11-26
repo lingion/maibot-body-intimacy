@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "lingion.body-intimacy",
   "name": "私密健康",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "记录成年虚构角色的私密活动、保护状态和模拟怀孕，支持与麦麦身体及麦织日程联动，提供本机 WebUI 控制台与历史页。",
   "author": {
     "name": "lingion",
