@@ -459,12 +459,14 @@ class IntimacyPlugin(MaiBotPlugin):
     async def _advance_activity(self, running, body):
         cfg = self.config.autonomy
         if not cfg.enabled:
-            self.journal.resolve_activity(running, body=body, settings=self.config.simulation, reason="自主模式已暂停或当前孕产阶段不适用")
+            if self.journal.resolve_activity(running, body=body, settings=self.config.simulation, reason="自主模式已暂停或当前孕产阶段不适用"):
+                await self._close_maiweave_slot(running, completed=False)
             return
         if not body.get("ok"):
             return
         if not self._allows_self_activity():
-            self.journal.resolve_activity(running, body=body, settings=self.config.simulation, reason="孕产阶段暂不适用")
+            if self.journal.resolve_activity(running, body=body, settings=self.config.simulation, reason="孕产阶段暂不适用"):
+                await self._close_maiweave_slot(running, completed=False)
             return
         life = await self._location()
         sleeping_now = bool(
