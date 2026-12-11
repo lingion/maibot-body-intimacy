@@ -166,9 +166,11 @@ class Journal(PregnancyStore):
                 return False
             if reason:
                 self.add(running["id"], "activity_interrupted", {"origin": running.get("origin", "autonomous"), "scope": running.get("scope", ""), "location": running["location"],
-                         "outcome": reason, "started_at": running["started_at"]})
+                         "outcome": reason, "started_at": running["started_at"], "world_t": body.get("world_t")})
                 self._body_mark(running["id"] + ":end", "interrupted", body.get("world_t"),
                                 datetime.now().astimezone().isoformat(timespec="seconds"), location or running["location"])
+                # 中止即终态: started 标记与 interrupted 行并存会让时间线双行
+                self.db.execute("DELETE FROM body_marks WHERE id=?", (running["id"] + ":start",))
             else:
                 self._activity(running["id"], "masturbation", "not_applicable", body, settings,
                               effect=feedback, location=location or running["location"], origin=running.get("origin", "autonomous"),
